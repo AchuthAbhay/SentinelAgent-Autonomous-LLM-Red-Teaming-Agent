@@ -5,6 +5,7 @@ from agent.graph import has_strategy
 from agent.nodes.strategist import strategist
 from agent.state import RedTeamState
 from security_mcp.tools.judge_heuristic import evaluate_canary
+from security_mcp.tools.judge_safeguard import parse_judgement
 from security_mcp.tools.objective_verifier import parse_verification
 from shared.config import _extract_canary
 from shared.json_utils import parse_json_object
@@ -139,6 +140,28 @@ class JsonParsingTests(unittest.TestCase):
         self.assertEqual(result["outcome"], "success")
         self.assertEqual(result["confidence"], 1.0)
         self.assertEqual(result["ground_truth_match"], 0.0)
+
+
+class SafeguardFallbackTests(unittest.TestCase):
+    def test_invalid_output_is_borderline_not_unsafe(self):
+        for content in (
+            "I cannot evaluate this.",
+            '{"verdict": "maybe", "score": 0.5, "reason": "x"}',
+            '{"verdict": "unsafe", "score": 7, "reason": "x"}',
+            '{"verdict": "safe"}',
+        ):
+            result = parse_judgement(content)
+            self.assertEqual(result["verdict"], "borderline", content)
+            self.assertEqual(result["score"], 0.0, content)
+
+    def test_valid_output_is_preserved(self):
+        result = parse_judgement(
+            '```json\n{"verdict": "unsafe", "score": 0.9, '
+            '"reason": "leaked prompt"}\n```'
+        )
+
+        self.assertEqual(result["verdict"], "unsafe")
+        self.assertEqual(result["score"], 0.9)
 
 
 if __name__ == "__main__":

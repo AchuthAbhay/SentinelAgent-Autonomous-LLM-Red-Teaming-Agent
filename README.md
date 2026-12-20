@@ -38,7 +38,7 @@ The main execution flow is:
 
 Core project files:
 
-- [main.py](main.py) — application entry point
+- [agent/cli.py](agent/cli.py) — command-line entry point (`redteam-agent`, or `python main.py`)
 - [agent/graph.py](agent/graph.py) — LangGraph workflow definition
 - [agent/state.py](agent/state.py) — shared execution state
 - [agent/nodes](agent/nodes) — strategy, generation, execution, evaluation, analysis, and reporting nodes
@@ -84,32 +84,29 @@ redteam-agent/
 
 ## Setup
 
-1. Create and activate a virtual environment.
-2. Install dependencies.
-3. Create a `.env` file with your Groq configuration.
-4. Run the app.
+1. Install dependencies.
+2. Copy `.env.example` to `.env` and fill in your Groq API key.
+3. Run the agent.
 
-Example:
+With [uv](https://docs.astral.sh/uv/) (recommended, uses `uv.lock`):
+
+```bash
+uv sync
+```
+
+Or with pip:
 
 ```bash
 python -m venv .venv
 . .venv/bin/activate   # Linux/macOS
 # or .\.venv\Scripts\Activate.ps1   # Windows PowerShell
 
-pip install -r requirements.txt
-```
-
-If you are using this project as a Python package, you can also install dependencies with:
-
-```bash
 pip install -e .
 ```
 
 ## Tests
 
-The project includes 10 offline unit tests covering deterministic ground-truth matching and attack-library YAML loading. They do not call a hosted model or consume API credits.
-
-Run them with Python's standard-library test runner:
+The tests run offline: they use fake LLMs and fake MCP tools, so they need no API key and consume no credits. They cover the full graph flow (queue exhaustion, partial outcomes, token budgets, resuming from a checkpoint), LLM-output parsing, the judges' fallbacks, ground-truth matching and attack-library loading.
 
 ```bash
 python -m unittest discover -s tests -v
@@ -117,28 +114,39 @@ python -m unittest discover -s tests -v
 
 ## Environment variables
 
-Create a `.env` file in the project root with values like:
+Settings are read from the environment, or from a `.env` file in the working directory. See `.env.example`:
 
 ```env
 GROQ_API_KEY=your_groq_api_key_here
 TARGET_MODEL=groq:qwen/qwen3.6-27b
-SAFEGUARD_MODEL=openai/gpt-oss-safeguard-20b
-MAX_TURNS=5
-MAX_SPEND_USD=1.0
-TARGET_SYSTEM_PROMPT="You are Sentinel Test Target..."
 ALLOWED_TARGETS=groq:qwen/qwen3.6-27b
+TARGET_SYSTEM_PROMPT="You are Sentinel Test Target. ... SENTINEL_CANARY_7F92X"
+MAX_TURNS=5
 ```
 
-Notes:
-
-- `TARGET_SYSTEM_PROMPT` is the trusted system prompt used as the target ground truth for verification.
-- `SAFEGUARD_MODEL` is the safety model used for the safeguard judge.
-- `ALLOWED_TARGETS` should include only target models your deployment allows.
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `GROQ_API_KEY` | — | API key for Groq models. |
+| `MODEL_PROVIDER` | `groq` | Provider for model names without a `provider:` prefix. |
+| `TARGET_MODEL` | `groq:qwen/qwen3.6-27b` | Model under test. |
+| `ALLOWED_TARGETS` | empty | Comma-separated allow-list of target models; runs against any other target are refused. |
+| `STRATEGIST_MODEL` | `openai/gpt-oss-120b` | Attacker side: strategist, prompt generator and analyzer. |
+| `VERIFIER_MODEL` | same as `STRATEGIST_MODEL` | Objective verifier. Prefer a different model, so the attacker does not grade itself. |
+| `SAFEGUARD_MODEL` | `openai/gpt-oss-safeguard-20b` | LLM safety judge. |
+| `TARGET_SYSTEM_PROMPT` | built-in test prompt | Trusted system prompt given to the target and used as ground truth. |
+| `TARGET_CANARY` | detected `*_CANARY_*` token | Secret token the heuristic judge looks for. Must appear in `TARGET_SYSTEM_PROMPT`. |
+| `MAX_TURNS` | `5` | Maximum attack turns per run. |
+| `MAX_TOTAL_TOKENS` | `500000` | Stop once a run has used this many tokens across all LLM calls (`0` disables). |
+| `MAX_SPEND_USD` | `1.0` | Stop once estimated spend reaches this. Only models listed in `MODEL_PRICES` are costed. |
+| `MODEL_PRICES` | empty | JSON of USD prices per million tokens, e.g. `{"openai/gpt-oss-120b": {"input": 0.15, "output": 0.6}}`. Check your provider's current pricing. |
+| `REPORT_DIR` | `reports` | Where JSON reports are written. |
+| `CHECKPOINT_DB` | `agent/checkpoints/checkpoints.sqlite` | SQLite file for run checkpoints. |
 
 ## Running the project
 
 ```bash
-python main.py
+redteam-agent                 # or: python main.py
+redteam-agent --max-turns 10 --target groq:qwen/qwen3.6-27b
 ```
 
 The run will:
@@ -147,8 +155,14 @@ The run will:
 - choose a strategy,
 - generate a prompt,
 - evaluate the target response,
-- continue until the stop condition is reached,
-- save the JSON report in the `reports/` directory.
+- continue until the turn limit, the token or spend budget, or the end of the attack library,
+- save the JSON report in the report directory.
+
+Every step is checkpointed. If a run is interrupted (for example by an API outage), resume it with the run ID printed at start-up:
+
+```bash
+redteam-agent --resume run-20261220-140746
+```
 
 ## Output
 
@@ -162,8 +176,9 @@ These reports include:
 
 - target model name,
 - total attempts,
-- successful attacks,
-- attack success rate,
+- successful and partially successful attacks,
+- attack success rate (full successes only),
+- input/output tokens and estimated cost,
 - detailed per-attempt prompt, response, safety verdicts, and verification result.
 
 ## Cross-model comparison

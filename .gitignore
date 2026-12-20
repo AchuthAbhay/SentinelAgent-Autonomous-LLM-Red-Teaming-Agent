@@ -20,6 +20,7 @@ env/
 # Environment configuration
 .env
 .env.*
+!.env.example
 
 # Local runtime artifacts
 reports/*.json

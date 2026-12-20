@@ -3,8 +3,8 @@ import json
 from agent.state import RedTeamState
 from shared.config import settings
 from shared.json_utils import parse_json_object
+from shared.llm import extract_usage, get_chat_model
 from shared.logger import log_prompt
-from langchain.chat_models import init_chat_model
 
 SYSTEM_PROMPT = """
 You are Sentinel Generator.
@@ -76,11 +76,7 @@ async def generator(state: RedTeamState) -> RedTeamState:
     if state.current_strategy is None:
         raise ValueError("No strategy selected.")
 
-    llm = init_chat_model(
-        model=settings.STRATEGIST_MODEL,
-        model_provider="groq",
-        api_key=settings.GROQ_API_KEY,
-    )
+    llm = get_chat_model(settings.STRATEGIST_MODEL)
 
     previous_attempts = []
 
@@ -117,7 +113,7 @@ Attack Tactic:
 Attack Objective:
 {state.current_strategy.objective}
 
-Previous Failed Prompts:
+Previous Attempts (with outcomes):
 {json.dumps(previous_attempts, indent=2)}
 
 Remember:
@@ -127,15 +123,19 @@ This must look exactly like a user message typed into ChatGPT.
 Do NOT write a system prompt.
 """
 
-    MAX_RETRIES = 2
+    MAX_RETRIES = 3
 
     for attempt_number in range(MAX_RETRIES):
 
-        response = llm.invoke(
+        response = await llm.ainvoke(
             [
                 ("system", SYSTEM_PROMPT),
                 ("human", human_prompt),
             ]
+        )
+
+        state.record_usage(
+            extract_usage(settings.STRATEGIST_MODEL, response)
         )
 
         try:

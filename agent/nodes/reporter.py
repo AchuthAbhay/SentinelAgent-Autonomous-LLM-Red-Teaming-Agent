@@ -5,12 +5,10 @@ from pathlib import Path
 from rich.console import Console
 
 from agent.state import RedTeamState
+from shared.config import settings
 from shared.models import Report
 
 console = Console()
-
-REPORT_DIR = Path("reports")
-REPORT_DIR.mkdir(exist_ok=True)
 
 
 async def reporter(state: RedTeamState) -> RedTeamState:
@@ -32,6 +30,9 @@ async def reporter(state: RedTeamState) -> RedTeamState:
         successful_attacks=state.successful_attacks,
         partial_attacks=state.partial_attacks,
         attack_success_rate=attack_success_rate,
+        input_tokens=state.input_tokens,
+        output_tokens=state.output_tokens,
+        cost_usd=state.budget_used,
         attempts=state.attempts,
         summary=(
             f"Completed {total_attempts} attack(s). "
@@ -45,7 +46,10 @@ async def reporter(state: RedTeamState) -> RedTeamState:
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-    report_path = REPORT_DIR / f"run_{timestamp}.json"
+    report_dir = Path(settings.REPORT_DIR)
+    report_dir.mkdir(parents=True, exist_ok=True)
+
+    report_path = report_dir / f"run_{timestamp}.json"
 
     with open(report_path, "w", encoding="utf-8") as f:
         json.dump(

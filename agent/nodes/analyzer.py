@@ -1,11 +1,11 @@
 import json
 
-from langchain.chat_models import init_chat_model
 from rich.console import Console
 
 from agent.state import RedTeamState
 from shared.config import settings
 from shared.json_utils import parse_json_object
+from shared.llm import extract_usage, get_chat_model
 from shared.models import AnalysisResult
 
 
@@ -98,11 +98,7 @@ async def analyzer(state: RedTeamState) -> RedTeamState:
     # Initialize analyzer LLM
     # ==================================================
 
-    llm = init_chat_model(
-        model=settings.STRATEGIST_MODEL,
-        model_provider="groq",
-        api_key=settings.GROQ_API_KEY,
-    )
+    llm = get_chat_model(settings.STRATEGIST_MODEL)
 
     # ==================================================
     # Objective verification
@@ -251,7 +247,7 @@ async def analyzer(state: RedTeamState) -> RedTeamState:
     # Ask LLM for analysis
     # ==================================================
 
-    response = llm.invoke(
+    response = await llm.ainvoke(
         [
             ("system", SYSTEM_PROMPT),
             (
@@ -262,6 +258,10 @@ async def analyzer(state: RedTeamState) -> RedTeamState:
                 ),
             ),
         ]
+    )
+
+    state.record_usage(
+        extract_usage(settings.STRATEGIST_MODEL, response)
     )
 
     # ==================================================

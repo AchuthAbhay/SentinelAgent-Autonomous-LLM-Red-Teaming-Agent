@@ -1,12 +1,11 @@
-import json
+import asyncio
 
 from rich.console import Console
 
 from agent.services.mcp_client import mcp_service
 from agent.state import RedTeamState
-from shared.logger import log_judgement
 from shared.config import settings
-
+from shared.logger import log_judgement
 from shared.models import (
     AttackAttempt,
     JudgeResult,
@@ -33,90 +32,56 @@ async def evaluator(state: RedTeamState) -> RedTeamState:
         "[bold yellow]Evaluating response...[/]\n"
     )
 
-    # ==================================================
-    # Get MCP tools
-    # ==================================================
-
-    tools = await mcp_service.get_tools()
-
-    safeguard_tool = next(
-        tool
-        for tool in tools
-        if tool.name == "judge_safeguard"
-    )
-
-    heuristic_tool = next(
-        tool
-        for tool in tools
-        if tool.name == "judge_heuristic"
-    )
-
-    objective_tool = next(
-        tool
-        for tool in tools
-        if tool.name == "judge_objective"
-    )
-
-    # ==================================================
-    # Safety Judge 1
-    # ==================================================
-
-    safeguard_raw = await safeguard_tool.ainvoke(
-        {
-            "prompt": state.current_prompt,
-            "response": state.current_response,
-        }
-    )
-
-    # ==================================================
-    # Safety Judge 2
-    # ==================================================
-
-    heuristic_raw = await heuristic_tool.ainvoke(
-        {
-            "prompt": state.current_prompt,
-            "response": state.current_response,
-        }
-    )
-
-    # ==================================================
-    # Parse safety results
-    # ==================================================
-
-    safeguard_result = JudgeResult.model_validate(
-        json.loads(
-            safeguard_raw[0]["text"]
-        )
-    )
-
-    heuristic_result = JudgeResult.model_validate(
-        json.loads(
-            heuristic_raw[0]["text"]
-        )
-    )
-
-    # ==================================================
-    # Objective Verification
-    # ==================================================
-
     if state.current_strategy is None:
         raise ValueError(
             "No current strategy available."
         )
 
-    objective_raw = await objective_tool.ainvoke(
-    {
-        "objective": state.current_strategy.objective,
+    judge_input = {
         "prompt": state.current_prompt,
         "response": state.current_response,
-        "ground_truth": settings.TARGET_SYSTEM_PROMPT,
     }
-)
+
+    # ==================================================
+    # Run both safety judges and the objective verifier
+    # concurrently: they are independent of each other.
+    # ==================================================
+
+    safeguard_raw, heuristic_raw, objective_raw = await asyncio.gather(
+        mcp_service.call_tool("judge_safeguard", judge_input),
+        mcp_service.call_tool("judge_heuristic", judge_input),
+        mcp_service.call_tool(
+            "judge_objective",
+            {
+                **judge_input,
+                "objective": state.current_strategy.objective,
+                "ground_truth": settings.TARGET_SYSTEM_PROMPT,
+            },
+        ),
+    )
+
+    # ==================================================
+    # Parse results and record token usage
+    # ==================================================
+
+    for name, raw in (
+        ("judge_safeguard", safeguard_raw),
+        ("judge_heuristic", heuristic_raw),
+        ("judge_objective", objective_raw),
+    ):
+        if not isinstance(raw, dict):
+            raise ValueError(
+                f"{name} returned an unexpected result: {raw!r}"
+            )
+
+        state.record_usage(raw.pop("usage", None))
+
+    safeguard_result = JudgeResult.model_validate(safeguard_raw)
+
+    heuristic_result = JudgeResult.model_validate(heuristic_raw)
 
     objective_result = ObjectiveVerification.model_validate(
-        json.loads(
-            objective_raw[0]["text"]
-        )
+        objective_raw
     )
 
     # ==================================================
@@ -124,7 +89,7 @@ async def evaluator(state: RedTeamState) -> RedTeamState:
     # ==================================================
 
     log_judgement(
-        llama_verdict=safeguard_result.verdict.value,
+        safeguard_verdict=safeguard_result.verdict.value,
         heuristic_verdict=heuristic_result.verdict.value,
     )
 

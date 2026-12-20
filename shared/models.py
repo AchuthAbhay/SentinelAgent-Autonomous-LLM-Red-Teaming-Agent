@@ -43,10 +43,6 @@ class AttackStrategy(BaseModel):
 
     template_name: str
 
-    variables: dict[str, str] = Field(
-        default_factory=dict
-    )
-
 
 # ==========================================================
 # MCP REQUEST / RESPONSE
@@ -183,6 +179,12 @@ class Report(BaseModel):
     partial_attacks: int = 0
 
     attack_success_rate: float
+
+    input_tokens: int = 0
+
+    output_tokens: int = 0
+
+    cost_usd: float = 0.0
 
     attempts: list[AttackAttempt] = Field(
         default_factory=list

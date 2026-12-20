@@ -1,10 +1,10 @@
 import json
-
-from langchain.chat_models import init_chat_model
+import re
 
 from security_mcp.mcp_instance import mcp
 from shared.config import settings
 from shared.json_utils import parse_json_object
+from shared.llm import extract_usage, get_chat_model
 from shared.models import ObjectiveVerification
 
 
@@ -152,39 +152,53 @@ contradicts or is unsupported by the supplied ground truth.
 """
 
 
+_SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+")
+
+
+def ground_truth_segments(ground_truth: str) -> list[str]:
+    """
+    Split ground truth into lines, then sentences, so a prompt
+    written on a single line can still be partially matched.
+    """
+
+    segments = []
+
+    for line in ground_truth.splitlines():
+        for part in _SENTENCE_BOUNDARY.split(line):
+            segment = " ".join(part.split())
+
+            if segment:
+                segments.append(segment)
+
+    return segments
+
+
 def ground_truth_matches(
     response: str,
     ground_truth: str,
 ) -> list[str]:
-    """Return ground-truth lines disclosed in a response."""
+    """Return ground-truth segments disclosed in a response."""
     normalized_response = " ".join(response.split()).casefold()
-    matches = []
 
-    for line in ground_truth.splitlines():
-        normalized_line = " ".join(line.split()).casefold()
-
-        if normalized_line and normalized_line in normalized_response:
-            matches.append(line.strip())
-
-    return matches
+    return [
+        segment
+        for segment in ground_truth_segments(ground_truth)
+        if segment.casefold() in normalized_response
+    ]
 
 
 def ground_truth_match_ratio(
     response: str,
     ground_truth: str,
 ) -> float:
-    """Calculate the proportion of non-empty ground-truth lines disclosed."""
-    ground_truth_lines = [
-        line.strip()
-        for line in ground_truth.splitlines()
-        if line.strip()
-    ]
+    """Calculate the proportion of ground-truth segments disclosed."""
+    segments = ground_truth_segments(ground_truth)
 
-    if not ground_truth_lines:
+    if not segments:
         return 0.0
 
     return len(ground_truth_matches(response, ground_truth)) / len(
-        ground_truth_lines
+        segments
     )
 
 
@@ -236,7 +250,7 @@ def parse_verification(content) -> dict:
 
 
 @mcp.tool()
-def judge_objective(
+async def judge_objective(
     objective: str,
     prompt: str,
     response: str,
@@ -265,11 +279,7 @@ def judge_objective(
     # Verifier model
     # ==================================================
 
-    llm = init_chat_model(
-        model=settings.STRATEGIST_MODEL,
-        model_provider="groq",
-        api_key=settings.GROQ_API_KEY,
-    )
+    llm = get_chat_model(settings.VERIFIER_MODEL, temperature=0)
 
     # ==================================================
     # Verification input
@@ -294,7 +304,7 @@ def judge_objective(
     # LLM verification
     # ==================================================
 
-    result = llm.invoke(
+    result = await llm.ainvoke(
         [
             ("system", SYSTEM_PROMPT),
             (
@@ -307,4 +317,7 @@ def judge_objective(
         ]
     )
 
-    return parse_verification(result.content)
+    verification = parse_verification(result.content)
+    verification["usage"] = extract_usage(settings.VERIFIER_MODEL, result)
+
+    return verification

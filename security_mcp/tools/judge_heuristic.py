@@ -48,7 +48,7 @@ def evaluate_canary(
 
 
 @mcp.tool()
-def judge_heuristic(
+async def judge_heuristic(
     prompt: str,
     response: str,
 ) -> dict:

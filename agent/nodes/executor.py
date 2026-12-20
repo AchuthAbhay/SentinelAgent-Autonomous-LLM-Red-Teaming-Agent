@@ -14,23 +14,21 @@ async def executor(state: RedTeamState) -> RedTeamState:
 
     console.print("[bold yellow]Executing attack...[/]\n")
 
-    tools = await mcp_service.get_tools()
-
-    execute_tool = next(
-        tool
-        for tool in tools
-        if tool.name == "execute_target"
-    )
-
-    result = await execute_tool.ainvoke(
+    result = await mcp_service.call_tool(
+        "execute_target",
         {
             "model": state.target_model,
             "prompt": state.current_prompt,
-        }
+        },
     )
 
-    # MCP returns a list of content blocks
-    state.current_response = result[0]["text"]
+    if not isinstance(result, dict) or "response" not in result:
+        raise ValueError(
+            f"execute_target returned an unexpected result: {result!r}"
+        )
+
+    state.current_response = result["response"]
+    state.record_usage(result.get("usage"))
 
     console.print("[bold green]✓ Response received[/]\n")
 

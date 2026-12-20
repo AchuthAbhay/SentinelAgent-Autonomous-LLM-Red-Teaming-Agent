@@ -34,7 +34,12 @@ def has_strategy(state: RedTeamState) -> str:
     return "finish"
 
 
-def build_graph():
+def build_graph(checkpointer=None):
+    """
+    Build the red-team graph. Pass a LangGraph checkpointer to
+    persist state after every step, so a run can be resumed.
+    """
+
 
     builder = StateGraph(RedTeamState)
 
@@ -98,4 +103,4 @@ def build_graph():
 
     builder.add_edge("reporter", END)
 
-    return builder.compile()
+    return builder.compile(checkpointer=checkpointer)

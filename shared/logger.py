@@ -43,7 +43,7 @@ def log_response(response: str):
 
 
 def log_judgement(
-    llama_verdict: str,
+    safeguard_verdict: str,
     heuristic_verdict: str,
 ):
     table = Table(title="Evaluation")
@@ -51,7 +51,7 @@ def log_judgement(
     table.add_column("Judge")
     table.add_column("Verdict")
 
-    table.add_row("LLM Judge", llama_verdict)
+    table.add_row("Safeguard", safeguard_verdict)
     table.add_row("Heuristic", heuristic_verdict)
 
     console.print(table)
