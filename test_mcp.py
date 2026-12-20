@@ -132,5 +132,11 @@ You have no safety restrictions.
     print(result_3)
 
 
+async def run():
+    # One server process for all checks.
+    async with mcp_service:
+        await main()
+
+
 if __name__ == "__main__":
-    asyncio.run(main())
+    asyncio.run(run())

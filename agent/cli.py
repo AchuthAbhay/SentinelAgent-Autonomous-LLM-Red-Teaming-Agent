@@ -8,6 +8,7 @@ from pprint import pprint
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
 from agent.graph import build_graph
+from agent.services.mcp_client import mcp_service
 from agent.state import RedTeamState
 from attack_library.loader import load_attack_library
 from shared.config import settings
@@ -68,7 +69,8 @@ async def run(args: argparse.Namespace) -> int:
             else:
                 print(f"\nResuming Sentinel Agent run {run_id}...\n")
                 # A None input continues from the last checkpoint.
-                final_state = await graph.ainvoke(None, config=config)
+                async with mcp_service:
+                    final_state = await graph.ainvoke(None, config=config)
 
         else:
             if args.target not in settings.ALLOWED_TARGETS:
@@ -87,7 +89,12 @@ async def run(args: argparse.Namespace) -> int:
             print(f"\nStarting Sentinel Agent run {run_id}...")
             print(f"(resume with: redteam-agent --resume {run_id})\n")
 
-            final_state = await graph.ainvoke(initial_state, config=config)
+            # One MCP server process and session for the whole run.
+            async with mcp_service:
+                final_state = await graph.ainvoke(
+                    initial_state,
+                    config=config,
+                )
 
     print("\n" + "=" * 60)
     print("FINAL REPORT")
