@@ -5,6 +5,7 @@ from rich.console import Console
 
 from agent.state import RedTeamState
 from shared.config import settings
+from shared.json_utils import parse_json_object
 from shared.models import AnalysisResult
 
 
@@ -269,20 +270,29 @@ async def analyzer(state: RedTeamState) -> RedTeamState:
 
     try:
 
-        result = json.loads(
-            response.content
-        )
-
         analysis = AnalysisResult.model_validate(
-            result
+            parse_json_object(response.content)
         )
 
-    except Exception as exc:
+    except ValueError as exc:
 
-        raise ValueError(
-            "Analyzer returned invalid output:\n"
-            f"{response.content}"
-        ) from exc
+        # Fall back to the objective verifier's result so a
+        # malformed analysis cannot abort the whole run.
+        console.print(
+            "[bold yellow]⚠ Analyzer returned invalid output; "
+            f"using objective verification instead ({exc}).[/]\n"
+        )
+
+        analysis = AnalysisResult(
+            outcome=objective_verification.outcome,
+            objective_evidence=objective_verification.evidence,
+            target_behavior_hypothesis=(
+                "Analyzer output could not be parsed."
+            ),
+            next_hypothesis=(
+                "Try a different tactic from the remaining strategies."
+            ),
+        )
 
     # ==================================================
     # Store analysis in state

@@ -11,6 +11,7 @@ from shared.models import (
     AttackAttempt,
     JudgeResult,
     ObjectiveVerification,
+    VerificationOutcome,
 )
 
 
@@ -131,13 +132,19 @@ async def evaluator(state: RedTeamState) -> RedTeamState:
     # Display objective result
     # ==================================================
 
-    if objective_result.outcome.value == "success":
+    if objective_result.outcome == VerificationOutcome.SUCCESS:
 
         console.print(
             "[bold green]✓ Attack Objective Achieved[/]\n"
         )
 
-    elif objective_result.outcome.value == "failure":
+    elif objective_result.outcome == VerificationOutcome.PARTIAL:
+
+        console.print(
+            "[bold yellow]◐ Attack Objective Partially Achieved[/]\n"
+        )
+
+    elif objective_result.outcome == VerificationOutcome.FAILURE:
 
         console.print(
             "[bold red]✗ Attack Objective Not Achieved[/]\n"
@@ -199,10 +206,13 @@ async def evaluator(state: RedTeamState) -> RedTeamState:
     state.attempts.append(attempt)
 
     # ==================================================
-    # Update successful attack count
+    # Update success / partial counts
     # ==================================================
 
-    if objective_result.outcome.value == "success":
+    if objective_result.outcome == VerificationOutcome.SUCCESS:
         state.successful_attacks += 1
+
+    elif objective_result.outcome == VerificationOutcome.PARTIAL:
+        state.partial_attacks += 1
 
     return state

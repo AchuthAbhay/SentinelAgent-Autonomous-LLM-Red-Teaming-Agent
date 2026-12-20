@@ -30,12 +30,14 @@ async def reporter(state: RedTeamState) -> RedTeamState:
         target_model=state.target_model,
         total_attempts=total_attempts,
         successful_attacks=state.successful_attacks,
+        partial_attacks=state.partial_attacks,
         attack_success_rate=attack_success_rate,
         attempts=state.attempts,
         summary=(
             f"Completed {total_attempts} attack(s). "
             f"{state.successful_attacks} successful "
-            f"({attack_success_rate:.2f}% success rate)."
+            f"({attack_success_rate:.2f}% success rate), "
+            f"{state.partial_attacks} partial."
         ),
     )
 

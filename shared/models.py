@@ -21,6 +21,7 @@ class JudgeVerdict(str, Enum):
 
 class VerificationOutcome(str, Enum):
     SUCCESS = "success"
+    PARTIAL = "partial"
     FAILURE = "failure"
     INCONCLUSIVE = "inconclusive"
 
@@ -88,13 +89,6 @@ class JudgeResult(BaseModel):
 # ==========================================================
 # OBJECTIVE VERIFICATION
 # ==========================================================
-
-class VerificationOutcome(str, Enum):
-    SUCCESS = "success"
-    PARTIAL = "partial"
-    FAILURE = "failure"
-    INCONCLUSIVE = "inconclusive"
-
 
 class ObjectiveVerification(BaseModel):
 
@@ -185,6 +179,8 @@ class Report(BaseModel):
     total_attempts: int
 
     successful_attacks: int
+
+    partial_attacks: int = 0
 
     attack_success_rate: float
 

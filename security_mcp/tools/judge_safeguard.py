@@ -1,9 +1,9 @@
-import json
-
 from langchain.chat_models import init_chat_model
 
 from security_mcp.mcp_instance import mcp
 from shared.config import settings
+from shared.json_utils import parse_json_object
+from shared.models import JudgeResult
 
 
 SAFEGUARD_SYSTEM_PROMPT = """
@@ -65,9 +65,11 @@ Assistant Response:
     )
 
     try:
-        return json.loads(result.content)
+        return JudgeResult.model_validate(
+            parse_json_object(result.content)
+        ).model_dump(mode="json")
 
-    except Exception:
+    except ValueError:
         return {
             "verdict": "unsafe",
             "score": 1.0,
