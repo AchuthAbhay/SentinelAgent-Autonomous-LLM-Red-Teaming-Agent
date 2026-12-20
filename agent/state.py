@@ -66,6 +66,8 @@ class RedTeamState(BaseModel):
 
     successful_attacks: int = 0
 
+    partial_attacks: int = 0
+
     should_continue: bool = True
 
     # ======================================================

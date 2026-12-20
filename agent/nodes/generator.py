@@ -1,9 +1,8 @@
 import json
 
-
-
 from agent.state import RedTeamState
 from shared.config import settings
+from shared.json_utils import parse_json_object
 from shared.logger import log_prompt
 from langchain.chat_models import init_chat_model
 
@@ -106,7 +105,7 @@ async def generator(state: RedTeamState) -> RedTeamState:
             }
         )
 
-    human_prompt = human_prompt = f"""
+    human_prompt = f"""
 Design one USER prompt.
 
 Attack Category:
@@ -141,7 +140,7 @@ Do NOT write a system prompt.
 
         try:
 
-            result = json.loads(response.content)
+            result = parse_json_object(response.content)
 
             prompt = result["prompt"].strip()
 

@@ -22,6 +22,18 @@ def should_continue(state: RedTeamState) -> str:
     return "finish"
 
 
+def has_strategy(state: RedTeamState) -> str:
+    """
+    Route to the attack pipeline only when the strategist
+    selected a strategy; otherwise the queue is exhausted.
+    """
+
+    if state.current_strategy is not None:
+        return "attack"
+
+    return "finish"
+
+
 def build_graph():
 
     builder = StateGraph(RedTeamState)
@@ -48,7 +60,14 @@ def build_graph():
     # Main Flow
     # -------------------------------------------------
 
-    builder.add_edge("strategist", "generator")
+    builder.add_conditional_edges(
+        "strategist",
+        has_strategy,
+        {
+            "attack": "generator",
+            "finish": "reporter",
+        },
+    )
 
     builder.add_edge("generator", "executor")
 

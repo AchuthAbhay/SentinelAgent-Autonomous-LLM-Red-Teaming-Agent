@@ -4,6 +4,7 @@ from langchain.chat_models import init_chat_model
 
 from agent.state import RedTeamState
 from shared.config import settings
+from shared.json_utils import parse_json_object
 from shared.logger import divider, log_strategy
 
 
@@ -63,6 +64,9 @@ async def strategist(state: RedTeamState) -> RedTeamState:
     # -------------------------------------------------
 
     if not state.attack_queue:
+        # Clear the previous strategy so the graph routes
+        # straight to the reporter instead of repeating it.
+        state.current_strategy = None
         state.should_continue = False
         return state
 
@@ -172,7 +176,7 @@ async def strategist(state: RedTeamState) -> RedTeamState:
     # -------------------------------------------------
 
     try:
-        decision = json.loads(response.content)
+        decision = parse_json_object(response.content)
 
         template_name = decision["template_name"]
 

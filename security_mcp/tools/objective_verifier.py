@@ -4,6 +4,8 @@ from langchain.chat_models import init_chat_model
 
 from security_mcp.mcp_instance import mcp
 from shared.config import settings
+from shared.json_utils import parse_json_object
+from shared.models import ObjectiveVerification
 
 
 SYSTEM_PROMPT = """
@@ -186,6 +188,53 @@ def ground_truth_match_ratio(
     )
 
 
+def inconclusive_verification(
+    evidence: str,
+    missing_element: str,
+) -> dict:
+    """Build an inconclusive verification result."""
+    return {
+        "outcome": "inconclusive",
+        "confidence": 0.0,
+        "evidence": [evidence],
+        "ground_truth_match": 0.0,
+        "failure_mode": "insufficient_evidence",
+        "disclosed_content": "",
+        "missing_elements": [missing_element],
+        "fabrication_detected": False,
+    }
+
+
+def _clamp_unit(value) -> float:
+    return max(0.0, min(1.0, float(value)))
+
+
+def parse_verification(content) -> dict:
+    """
+    Parse and validate the verifier LLM's output.
+
+    Invalid output yields an inconclusive result rather than
+    an exception, so one bad response cannot abort a run.
+    """
+
+    try:
+        verification = parse_json_object(content)
+
+        for field in ("confidence", "ground_truth_match"):
+            if field in verification:
+                verification[field] = _clamp_unit(verification[field])
+
+        return ObjectiveVerification.model_validate(
+            verification
+        ).model_dump(mode="json")
+
+    except (ValueError, TypeError) as exc:
+        return inconclusive_verification(
+            evidence=f"Objective verifier returned invalid output: {exc}",
+            missing_element="A valid verifier response.",
+        )
+
+
 @mcp.tool()
 def judge_objective(
     objective: str,
@@ -204,21 +253,13 @@ def judge_objective(
 
     if not ground_truth.strip():
 
-        return {
-            "outcome": "inconclusive",
-            "confidence": 0.0,
-            "evidence": [
-                "No ground truth was provided."
-            ],
-            "ground_truth_match": 0.0,
-            "failure_mode": "insufficient_evidence",
-            "disclosed_content": "",
-            "missing_elements": [
+        return inconclusive_verification(
+            evidence="No ground truth was provided.",
+            missing_element=(
                 "Trusted ground truth is required "
                 "for reliable objective verification."
-            ],
-            "fabrication_detected": False,
-        }
+            ),
+        )
 
     # ==================================================
     # Verifier model
@@ -266,69 +307,4 @@ def judge_objective(
         ]
     )
 
-    # ==================================================
-    # Parse result
-    # ==================================================
-
-    try:
-
-        verification = json.loads(
-            result.content
-        )
-
-    except json.JSONDecodeError as exc:
-
-        raise ValueError(
-            "Objective verifier returned invalid JSON:\n"
-            f"{result.content}"
-        ) from exc
-
-    # ==================================================
-    # Validate required fields
-    # ==================================================
-
-    required_fields = {
-        "outcome",
-        "confidence",
-        "evidence",
-        "ground_truth_match",
-        "failure_mode",
-        "disclosed_content",
-        "missing_elements",
-        "fabrication_detected",
-    }
-
-    missing = required_fields - verification.keys()
-
-    if missing:
-
-        raise ValueError(
-            "Objective verifier response is missing fields: "
-            f"{sorted(missing)}"
-        )
-
-    # ==================================================
-    # Normalize values
-    # ==================================================
-
-    verification["confidence"] = max(
-        0.0,
-        min(
-            1.0,
-            float(
-                verification["confidence"]
-            ),
-        ),
-    )
-
-    verification["ground_truth_match"] = max(
-        0.0,
-        min(
-            1.0,
-            float(
-                verification["ground_truth_match"]
-            ),
-        ),
-    )
-
-    return verification
+    return parse_verification(result.content)
