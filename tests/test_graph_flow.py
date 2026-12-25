@@ -147,6 +147,26 @@ class GraphFlowTests(unittest.TestCase):
         self.assertEqual(report.successful_attacks, 1)
         self.assertEqual(report.partial_attacks, 1)
 
+    def test_final_report_printout_is_readable(self):
+        from rich.console import Console
+
+        import shared.logger
+
+        final = self.run_graph(build_graph(), self.initial_state())
+
+        console = Console(record=True, width=200)
+
+        with patch.object(shared.logger, "console", console):
+            shared.logger.log_final_report(final["final_summary"])
+
+        text = console.export_text()
+
+        self.assertIn("tactic a", text)
+        self.assertIn("partial", text)
+        self.assertIn("1 partial", text)
+        # No raw enum reprs such as <VerificationOutcome.PARTIAL: ...>.
+        self.assertNotIn("<", text)
+
     def test_token_usage_is_tracked(self):
         final = self.run_graph(build_graph(), self.initial_state())
 

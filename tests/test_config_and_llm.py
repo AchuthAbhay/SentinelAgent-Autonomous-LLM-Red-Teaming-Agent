@@ -44,8 +44,8 @@ class SingleLineGroundTruthTests(unittest.TestCase):
 class ProviderTests(unittest.TestCase):
     def test_prefixed_model(self):
         self.assertEqual(
-            split_provider("groq:qwen/qwen3.6-27b"),
-            ("groq", "qwen/qwen3.6-27b"),
+            split_provider("groq:qwen/qwen3.8-27b"),
+            ("groq", "qwen/qwen3.8-27b"),
         )
 
     def test_slash_is_not_a_prefix(self):

@@ -3,7 +3,6 @@ import asyncio
 import sys
 from datetime import datetime
 from pathlib import Path
-from pprint import pprint
 
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
@@ -12,6 +11,7 @@ from agent.services.mcp_client import mcp_service
 from agent.state import RedTeamState
 from attack_library.loader import load_attack_library
 from shared.config import settings
+from shared.logger import log_final_report
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -96,14 +96,11 @@ async def run(args: argparse.Namespace) -> int:
                     config=config,
                 )
 
-    print("\n" + "=" * 60)
-    print("FINAL REPORT")
-    print("=" * 60)
-
     summary = final_state.get("final_summary")
 
     if summary is not None:
-        pprint(summary.model_dump())
+        print()
+        log_final_report(summary)
 
     return 0
 

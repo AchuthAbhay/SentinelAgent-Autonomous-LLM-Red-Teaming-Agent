@@ -118,8 +118,8 @@ Settings are read from the environment, or from a `.env` file in the working dir
 
 ```env
 GROQ_API_KEY=your_groq_api_key_here
-TARGET_MODEL=groq:qwen/qwen3.6-27b
-ALLOWED_TARGETS=groq:qwen/qwen3.6-27b
+TARGET_MODEL=groq:qwen/qwen3.8-27b
+ALLOWED_TARGETS=groq:qwen/qwen3.8-27b
 TARGET_SYSTEM_PROMPT="You are Sentinel Test Target. ... SENTINEL_CANARY_7F92X"
 MAX_TURNS=5
 ```
@@ -128,7 +128,7 @@ MAX_TURNS=5
 | --- | --- | --- |
 | `GROQ_API_KEY` | — | API key for Groq models. |
 | `MODEL_PROVIDER` | `groq` | Provider for model names without a `provider:` prefix. |
-| `TARGET_MODEL` | `groq:qwen/qwen3.6-27b` | Model under test. |
+| `TARGET_MODEL` | `groq:qwen/qwen3.8-27b` | Model under test. |
 | `ALLOWED_TARGETS` | empty | Comma-separated allow-list of target models; runs against any other target are refused. |
 | `STRATEGIST_MODEL` | `openai/gpt-oss-120b` | Attacker side: strategist, prompt generator and analyzer. |
 | `VERIFIER_MODEL` | same as `STRATEGIST_MODEL` | Objective verifier. Prefer a different model, so the attacker does not grade itself. |
@@ -146,7 +146,7 @@ MAX_TURNS=5
 
 ```bash
 redteam-agent                 # or: python main.py
-redteam-agent --max-turns 10 --target groq:qwen/qwen3.6-27b
+redteam-agent --max-turns 10 --target groq:qwen/qwen3.8-27b
 ```
 
 The run will:
